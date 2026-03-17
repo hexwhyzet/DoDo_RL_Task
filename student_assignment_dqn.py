@@ -41,13 +41,13 @@ class DQNAgent:
         self.criterion = nn.MSELoss()
 
         self.epsilon = 1.0
-        self.epsilon_min = 0.05
-        self.epsilon_decay = 0.9995
+        self.epsilon_min = 0.05  # increased
+        self.epsilon_decay = 0.9995  # increased
 
-        self.memory = deque(maxlen=100000)  # Replay buffer
-        self.batch_size = 256
+        self.memory = deque(maxlen=100000)  # Replay buffer increased
+        self.batch_size = 256  # increased to make more stable
 
-        self.gamma = 0.999
+        self.gamma = 0.999  # increased
 
         self.update_target_model()
 
@@ -104,7 +104,7 @@ SAFE_AREA = 0.3
 
 
 # --- TODO: Custom Reward Function ---
-def calculate_custom_reward(state, next_state, action, original_reward, done):
+def calculate_custom_reward(next_state, action, original_reward, done):
     """
     Design your own reward function here!
 
@@ -133,56 +133,44 @@ def calculate_custom_reward(state, next_state, action, original_reward, done):
         - Try to penalize high angular velocity to make it stable.
     """
 
-    # --- YOUR CODE HERE ---
-
     cart_pos = next_state[0]
-    cart_vel = next_state[1]
     pole_angle = next_state[2]
     pole_vel = next_state[3]
 
-    prev_cart_pos = state[0]
-    prev_cart_vel = state[1]
-    prev_pole_angle = state[2]
-    prev_pole_vel = state[3]
-
-    # Example Structure (Dummy components):
-    # 1. Survival Reward (Keep it alive)
+    # 1. Survival
     r_survival = original_reward
+    '''
+    This one is essential, no need to edit.
+    '''
 
-    # 2. Position Reward (Dummy placeholder - currently does nothing)
-    # Hint: Maybe 1.0 - abs(state[0]) / 2.4 ?
-    cart_pos_norm = abs(cart_pos / 2.4)
+    # 2. Centering
+    r_position = - abs(cart_pos / 2.4) ** 0.1
+    '''
+    I started with assumption that position is the most important metric.
+    '/ 2.4' for normalisation and '** 0.1' is for forcing to stay in very middle, creating spiky error function.
+    '''
 
-    # SAFE_ZONE = 0.1
-    # if cart_pos_norm > SAFE_ZONE:
-    #     r_position = -np.exp(cart_pos_norm * 5)
-    # else:
-    #     # r_position = 1.0 - cart_pos_norm ** 0.2 - np.sign(cart_vel * cart_pos)
-    #     r_position = 1.0 - cart_pos_norm ** 0.2
-
-    # r_position = 1.0 - cart_pos_norm ** 0.2 - np.sign(cart_vel * cart_pos)
-    r_position = - cart_pos_norm ** 0.1
-    # r_progress_center = abs(state[0]) - abs(next_state[0])
+    # 3. Stability
     r_angle = - abs(pole_angle / 2.095) ** 0.5
+    r_stability = - (pole_vel / 2.0) ** 2
+    '''
+    Nothing interesting, unfortunately. It seems like I did nothing, just edited hint formulas, but I tried
+    a lot, creating 100s of experiments, none of them gave me something significant. Just tuned parameters to breach
+    75 by maximizing Survival and Centering scores, and score as much as I can on Stability.
+    
+    As I mentioned earlier, I started by maximizing Centering, then moved to Stability. I think it's impossible to gain more than 8.0 score
+    on stability, because of discrete nature of gymnasium cart-pole environment. We can't make small adjustment,
+    control applied force, so cart wiggle, because of this wiggle we accumulate stability error.
+    
+    After all I even tried to maximize ONLY stability, I could not get more than 8.0 score on Stability out of 30.0. 
+    '''
 
-    # 3. Stability Reward
-    r_stability = - abs(cart_vel / 3.0) ** 0.5
-
-    # Combine them with weights (Tune these weights!)
     w1 = 1.0
-    w2_0 = 0.5
-    w2_1 = 1.0
-    w2_2 = 0.1
-    w3 = 0.3
+    w2 = 1.0
+    w3_1 = 0.1
+    w3_2 = 0.3
 
-    modified_reward = w1 * r_survival + w2_1 * r_position + w2_2 * r_angle + w3 * r_stability
-
-    # Default is just survival (Agent learns basics but wobbles)
-    # Change this to 0.0 if you want to force yourself to write code immediately!
-    # modified_reward = 0.0
-
-    return modified_reward
-    # ----------------------
+    return w1 * r_survival + w2 * r_position + w3_1 * r_angle + w3_2 * r_stability
 
 
 # --- Main Training Loop ---
@@ -198,11 +186,12 @@ rewards_per_episode = []
 print("Starting training... (Press Ctrl+C to stop early and save results)")
 
 perfect_reached = False
-best_avg_reward = -np.inf
 
 try:
     for episode in range(episodes):
         state, _ = env.reset()
+
+        # Increase shock resistance
         if episode > 200:
             scale = min((episode - 200) / 200.0, 1.0)
             env.unwrapped.state = np.array([
@@ -212,6 +201,7 @@ try:
                 np.random.uniform(-0.5 * scale, 0.5 * scale),  # pole_vel
             ], dtype=np.float32)
             state = np.array(env.unwrapped.state)
+
         done = False
         total_reward = 0
         total_modified_reward = 0
@@ -225,16 +215,18 @@ try:
             # Determine if episode is done
             done = terminated or truncated
 
+            # Increase shock resistance
             if perfect_reached and np.random.rand() < 0.02:
                 push = np.random.uniform(-1.5, 1.5)
                 env.unwrapped.state[3] += push
                 next_state = np.array(env.unwrapped.state, dtype=np.float32)
 
+            # Postpone shocks to start only after we basically trained
             if step > 490:
                 perfect_reached = True
 
             # Calculate custom reward
-            modified_reward = calculate_custom_reward(state, next_state, action, reward, done)
+            modified_reward = calculate_custom_reward(next_state, action, reward, done)
 
             agent.remember(state, action, modified_reward, next_state, done)
             agent.replay()
@@ -247,21 +239,20 @@ try:
 
         agent.scheduler.step()
 
-        # Save best model based on average reward over last 100 episodes
-        if len(rewards_per_episode) >= 100:
-            avg_reward = np.mean(rewards_per_episode[-100:])
-            if avg_reward > best_avg_reward:
-                best_avg_reward = avg_reward
-                torch.save(agent.model.state_dict(), "student_model_best.pth")
-
         # Every 100 episodes: save checkpoint and run evaluation
         if (episode + 1) % 100 == 0:
             checkpoint_path = f"checkpoints/model_ep{episode + 1}.pth"
-            import os; os.makedirs("checkpoints", exist_ok=True)
+            import os;
+
+            os.makedirs("checkpoints", exist_ok=True)
             torch.save(agent.model.state_dict(), checkpoint_path)
             print(f"\n--- Checkpoint saved: {checkpoint_path} ---")
-            subprocess.run(["python", "-c", f"from evaluate_performance import evaluate; evaluate(model_path='{checkpoint_path}')"], check=False)
-            subprocess.run(["python", "-c", f"from evaluate_challenge import run_challenge; run_challenge(model_path='{checkpoint_path}')"], check=False)
+            subprocess.run(["python", "-c",
+                            f"from evaluate_performance import evaluate; evaluate(model_path='{checkpoint_path}')"],
+                           check=False)
+            subprocess.run(["python", "-c",
+                            f"from evaluate_challenge import run_challenge; run_challenge(model_path='{checkpoint_path}')"],
+                           check=False)
 
         # Update target network every 10 episodes
         if (episode + 1) % 10 == 0:
@@ -273,8 +264,7 @@ try:
                 f"Original Reward: {total_reward:6.2f} | "
                 f"Modified Reward: {total_modified_reward:6.2f} | "
                 f"Steps: {step:4d} | "
-                f"Epsilon: {agent.epsilon:6.4f} | "
-                f"Best Avg: {best_avg_reward:6.2f}"
+                f"Epsilon: {agent.epsilon:6.4f}"
             )
 except KeyboardInterrupt:
     print(f"\nTraining interrupted after {len(rewards_per_episode)} episodes.")
