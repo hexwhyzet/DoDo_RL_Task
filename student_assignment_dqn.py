@@ -96,12 +96,6 @@ class DQNAgent:
             self.epsilon *= self.epsilon_decay
 
 
-def norm(x, sigma, m=0):
-    return (1 / (sigma * np.sqrt(2 * np.pi))) * np.exp(-(x - m) ^ 2 / (2 * sigma ^ 2))
-
-
-SAFE_AREA = 0.3
-
 
 # --- TODO: Custom Reward Function ---
 def calculate_custom_reward(next_state, action, original_reward, done):
@@ -163,6 +157,45 @@ def calculate_custom_reward(next_state, action, original_reward, done):
     control applied force, so cart wiggle, because of this wiggle we accumulate stability error.
     
     After all I even tried to maximize ONLY stability, I could not get more than 8.0 score on Stability out of 30.0. 
+    '''
+
+    '''
+    Evaluating Model: student_model.pth
+    Episodes: 50
+    ------------------------------
+    Evaluating Episodes: 100%|████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████| 50/50 [00:00<00:00, 53.35it/s]
+    
+    ========================================
+           PERFORMANCE REPORT      
+    ========================================
+    Metrics (Average over 50 episodes):
+      - Reward (Survival):  500.00 / 500.0
+      - Success Rate:       100.0%
+      - Centering Error:    0.0054 (Target < 0.2)
+      - Smoothness Error:   0.1603 (Target < 0.2)
+    ----------------------------------------
+    Scoring Breakdown:
+      [+] Survival Score:   40.0 / 40
+      [+] Centering Score:  29.2 / 30
+      [+] Smoothness Score: 6.0 / 30
+    ========================================
+      FINAL SCORE: 75.1 / 100
+    ========================================
+    
+    ==================================================
+          DISTURBANCE CHALLENGE STARTING...      
+    ==================================================
+    Challenge Episodes: 100%|█████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████████| 20/20 [00:00<00:00, 63.68it/s]
+    
+    ==================================================
+               CHALLENGE RESULTS           
+    ==================================================
+    Total Episodes: 20
+    Average Survival Steps (with disturbances): 406.9 / 500.0
+    Estimated Disturbance Survival Rate: 81.4%
+    
+    ✅ PASSED: The agent is robust enough!
+    ==================================================
     '''
 
     w1 = 1.0
