@@ -95,6 +95,7 @@ def evaluate(model_path="student_model.pth", num_episodes=50, render=False, use_
         stats["rewards"].append(episode_reward)
         stats["steps"].append(steps)
         stats["avg_abs_position"].append(np.mean(np.abs(positions)) if positions else 0)
+        # print(angle_vels[:100], "DEAD: ", angle_vels[-100:], np.mean(np.abs(angle_vels)), np.min(angle_vels), np.max(angle_vels), np.mean(angle_vels), np.var(angle_vels))
         stats["avg_abs_angle_vel"].append(np.mean(np.abs(angle_vels)) if angle_vels else 0)
         
     env.close()
@@ -103,6 +104,7 @@ def evaluate(model_path="student_model.pth", num_episodes=50, render=False, use_
     avg_reward = np.mean(stats["rewards"])
     success_rate = sum(r >= 475 for r in stats["rewards"]) / num_episodes * 100 
     avg_centering_error = np.mean(stats["avg_abs_position"])
+    # print(stats["avg_abs_angle_vel"])
     avg_smoothness_error = np.mean(stats["avg_abs_angle_vel"])
 
     # Scoring Logic 

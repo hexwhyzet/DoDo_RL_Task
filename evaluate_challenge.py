@@ -1,3 +1,5 @@
+import argparse
+
 import gymnasium
 import torch
 import torch.nn as nn
@@ -18,7 +20,7 @@ class DQN(nn.Module):
         x = torch.relu(self.fc2(x))
         return self.fc3(x)
 
-def run_challenge(model_path="student_model.pth", num_episodes=20):
+def run_challenge(model_path="student_model.pth", num_episodes=20, render=False):
     """
     Runs the agent in an environment where random external forces (disturbances)
     are applied to the pole/cart occasionally.
@@ -29,7 +31,8 @@ def run_challenge(model_path="student_model.pth", num_episodes=20):
 
     # Use render_mode='human' to let students SEE the push, or None for speed
     # We will set it to None for grading speed, but 'human' is fun for demo.
-    env = gymnasium.make('CartPole-v1') 
+    render_mode = "human" if render else None
+    env = gymnasium.make('CartPole-v1', render_mode=render_mode)
     
     state_dim = env.observation_space.shape[0]
     action_dim = env.action_space.n
@@ -111,4 +114,8 @@ def run_challenge(model_path="student_model.pth", num_episodes=20):
     print("="*50)
 
 if __name__ == "__main__":
-    run_challenge()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--render", action="store_true", help="Render the environment")
+    args = parser.parse_args()
+
+    run_challenge(render=args.render)

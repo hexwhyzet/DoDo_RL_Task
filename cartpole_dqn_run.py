@@ -58,7 +58,7 @@ else:
     print(f"Loaded model from: {args.model}")
 
 # --- Play ---
-max_steps = 500  # Cap the number of steps per episode
+max_steps = 1500  # Cap the number of steps per episode
 
 for episode in range(args.episodes):
     state, _ = env.reset()
@@ -78,8 +78,14 @@ for episode in range(args.episodes):
         positions.append(state[0])
         velocities.append(state[1])
         angles.append(state[2])
-        angular_velocities.append(state[3])
-        
+
+        if np.random.rand() < 0.02:
+            push = np.random.uniform(-1.5, 1.5)
+
+            current_internal_state = list(env.unwrapped.state)
+            current_internal_state[3] += push
+            env.unwrapped.state = np.array(current_internal_state)
+
         # Select action
         if args.baseline:
             action = rule_based_policy(state)
@@ -94,6 +100,7 @@ for episode in range(args.episodes):
         # Print state information every 50 steps
         if step % 50 == 0:
             print(f"Step {step}:")
+            print(f"  Action: {action}")
             print(f"  Cart Position: {next_state[0]:.4f}")
             print(f"  Cart Velocity: {next_state[1]:.4f}")
             print(f"  Pole Angle: {next_state[2]:.4f}")
